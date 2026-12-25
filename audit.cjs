@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync('index.html','utf8');
 for(const s of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(s[1]);
 const extract=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert(i>=0&&j>i);return html.slice(i,j)};
-const NC=4,T0=Date.UTC(2026,0,1),SCN2={};
+let NC=4;const T0=Date.UTC(2026,0,1),SCN2={};
 const {rle,validate,act}=eval('(()=>{'+extract('function rle(a) {','const FLAGS =')+extract('function pr164Record','function pr164SaveReady')+extract('function pr201SaveBusy','function pr201ExportName')+'return {rle,validate:pr164ValidateSave,act:pr201SaveAction}})()');
 const d={v:5,t:0,side:'ua',units:{},owner:rle([1,1,2,3])};
 assert.equal(validate(d),d);
@@ -30,3 +30,8 @@ const [show,drop]=eval('(()=>{'+extract('function flVecDrop()', 'function drawTa
  await show('omap');callbacks.error();callbacks.load();assert.equal(mode,'night');assert.equal(flVecLayer,null);
  console.log('PASS syntax, saves, concurrency, layer startup, stale requests and style failure');
 })().catch(e=>{console.error(e);process.exitCode=1});
+assert.throws(()=>validate({...d,owner:rle([1,2,3,5])}));
+const grid=JSON.parse(html.split('const SEED = ')[1].split('\n')[0].replace(/;\s*$/,'')).grid;
+NC=grid.nx*grid.ny;
+validate({...d,owner:grid.owner});
+console.log('PASS real bundled owner grid',NC);

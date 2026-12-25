@@ -15,3 +15,7 @@ Kayıt biçimi v5 olarak kaldı. İçe aktarmada tarih ve harita verilerinin uzu
 ## Denetim
 
 Canlı v2.1.0 sürümünde Chasiv Yar seçildiğinde jumpTo hatası tekrarlandı. Node.js ile iki dağıtımın betikleri derlendi. node audit.cjs komutu kayıt doğrulamasını, eşzamanlı işlem kilidini ve harita katmanı hatalarını benzetimle sınar. Fiziksel telefon, donanım hızlandırmalı FPV ve uzun kampanya performansı bu testin kapsamı dışında. Oynanış dengesi değiştirilmedi.
+
+## Canlı denetimde bulunan kayıt engeli
+
+Chasiv Yar’da boş yuvaya kayıt sırasında oyun “Invalid control grid” hatası verdi. Harita 4 kodunu kullanıyor, eski denetim yalnızca 0–3 aralığını kabul ediyordu. Denetim 0–4 olarak düzeltildi. Gerçek başlangıç haritasındaki 336.885 hücre ve geçersiz 5 kodu regresyon testine eklendi.

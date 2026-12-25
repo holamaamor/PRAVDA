@@ -101079,7 +101079,7 @@ function pr164ValidateSave(d) {
   if (bytes.length % 3) throw new Error('Truncated control grid');
   for (let i=0; i<bytes.length; i+=3) {
     const v=bytes.charCodeAt(i), n=bytes.charCodeAt(i+1) | (bytes.charCodeAt(i+2)<<8);
-    if (v>3 || !n || (count+=n)>NC) throw new Error('Invalid control grid');
+    if (v>4 || !n || (count+=n)>NC) throw new Error('Invalid control grid');
   }
   if (count!==NC) throw new Error('Incomplete control grid');
   const ring = v => { if (typeof v !== 'string') throw new Error('Invalid polygon field'); pcDec(v,true); };
