@@ -4,7 +4,7 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>PRAVDA II v2.1.1 · Operational Wargame</title>
+<title>PRAVDA II v2.2.0 · Operational Wargame</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>/* required styles */
@@ -835,7 +835,8 @@ i.lg{display:inline-block;width:40px;height:16px}.lgi svg{width:14px;height:19px
 .tw{display:flex;align-items:center;gap:8px;font-size:11px;padding:3px 0;border-bottom:1px dotted #2c313c}.tw b{width:130px;flex:none}
 .gch{width:100%;height:110px;background:#07080b;border:1px solid #2c313c;margin-top:6px}
 b.ru{color:#ff7b72}b.ua{color:#7fb1ff}
-.tempo{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px;align-items:stretch;margin:10px 0}
+.tempo{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));gap:6px;align-items:stretch;margin:10px 0}
+@media(min-width:761px) and (max-width:1080px){#start .tempo{grid-template-columns:repeat(3,minmax(0,1fr))}}#start .tempo .tp{min-width:0;white-space:normal;overflow-wrap:anywhere}#pcStats .dfbar{height:5px;background:#ffffff18;margin:6px 0}#pcStats .dfbar i{display:block;height:100%;background:#dfb679}
 .tempo .lbl{font:16px 'Bebas Neue',sans-serif;letter-spacing:1px;color:var(--gold2);align-self:center;padding-right:4px}
 .tempo .tp{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:6px 8px;background:#0b0c10;border:1px solid #3a404c}
 .tempo .tp b{font:15px 'Bebas Neue',sans-serif;letter-spacing:.8px;color:#fff}.tempo .tp span{font-size:9.5px;color:var(--dim);line-height:1.25}
@@ -1211,7 +1212,7 @@ body [data-pr17-monitor] button:hover,#pr17-sample button[aria-pressed=true]{col
   · <b>Order delay</b> — orders take 0–6 hours to arrive (distance to HQ, enemy EW, experience, commander). The old order runs until the new one arrives.<br>
   · <b>Minefields</b> (dotted) slow and hit attackers; engineers breach them. Lay new ones from CONSTRUCTION.<br>
   · <b>Fatigue and rotation</b> — units at the front tire (lower max organization and attack). ROTATE (R) pulls a unit 18 km back to refit 2.5× faster; it returns by itself. Plans stop at the <b>culmination point</b> (offensive capacity below 30%) unless aggressive.<br>
-  · <b>Tempo</b> — REALISTIC 2025, REALISTIC 2026 or ARCADE, chosen on the start screen or in OPERATIONS.
+  · <b>Tempo</b> — SIMULATION, REALISTIC, BALANCED, DYNAMIC or ARCADE, chosen on the start screen or in OPERATIONS.
   </div></div></div>
 <script id="pr17-portable">
 /* The MIT License
@@ -90776,11 +90777,15 @@ function showGameOver(lost) {
    · selectable tempo calibrated on DeepState monthly gains and casualties per km²
    ════════════════════════════════════════════════════════════════════ */
 const TEMPO = {
-  r25: { L: 'REALISTIC 2025', d: 'Small-group infiltration era. DeepState: 300–700 km² a month, ~85 Russian casualties per km².', adv: .6, inf: .55, kz: .8, dly: 1, ai: 1 },
-  r26: { L: 'REALISTIC 2026', d: 'Drone wall. DeepState: from ~250 km² a month in January 2026 to under 30 in July, at about three times the cost per km².', adv: .2, inf: .2, kz: 1.35, dly: 1, ai: .75 },
-  game: { L: 'ARCADE', d: 'HOI4 pace: fronts move in days instead of months. Same rules, faster numbers.', adv: 2.6, inf: 2.6, kz: .5, dly: .5, ai: 1.5 }
+  r26: { L:'SIMULATION', d:'1× control · 2026 rules. Monthly calibration available.', control:1, adv:.2, inf:.2, kz:1.35, dly:1, ai:.75 },
+  r25: { L:'REALISTIC', d:'2× control · 2025 rules. Monthly calibration available.', control:2, adv:.6, inf:.55, kz:.8, dly:1, ai:1 },
+  balanced: { L:'BALANCED', d:'4× control · recommended for a new campaign.', control:4, adv:.8, inf:.75, kz:.8, dly:1, ai:1 },
+  dynamic: { L:'DYNAMIC', d:'8× control · quicker shifts across the map.', control:8, adv:1.6, inf:1.4, kz:.7, dly:.75, ai:1.2 },
+  game: { L:'ARCADE', d:'15× control · fastest changes. No monthly cap.', control:15, adv:2.6, inf:2.6, kz:.5, dly:.5, ai:1.5 }
 };
-const TP = () => TEMPO[(S && S.ops && S.ops.tempo) || 'r25'];
+const TP = () => TEMPO[S?.ops?.tempo] || TEMPO.balanced;
+function dfCalibrated(){return ['r25','r26'].includes(S?.ops?.tempo) && scnD()?.gov !== 0;}
+function dfResetCalibration(){if(PCX && S.pcx) S.pcx.cal=PCX.cal={ua:1,ru:1};}
 const sideAdv = s => (s === 'ru' && S && S.ops && S.ops.tempo === 'r26' ? .85 : 1);     // 2026: the drone wall slows Russian assaults further
 const POST = {
   agg: { L: 'AGGRESSIVE', d: 'Attack whatever the odds, keep going below 30% organization; +20% speed, +25% losses', odds: 0, org: .25, spd: 1.2, loss: 1.25 },
@@ -91549,7 +91554,7 @@ function renderStart() {
       <div class="facts"><div>${ic('front')}<b>${fmt(front * 1.5 * 1.15)} km</b><span>front line</span></div><div>${ic('map')}<b>${fmt(occ)} km²</b><span>occupied</span></div>
         <div>${ic('star')}<b>${SEED.vp.length}</b><span>victory points</span></div><div>${ic('inf')}<b>${cnt.ua.u + cnt.ru.u}</b><span>units on the map</span></div></div>
       <div class="cmp"><div class="sr hd"><span></span><b class="ua">UA</b><em>ORDER OF BATTLE</em><b class="ru">RU</b></div>${row('inf', cnt.ua.u, cnt.ru.u)}${row('tank', cnt.ua.tank, cnt.ru.tank)}${row('apc', cnt.ua.apc, cnt.ru.apc)}${row('arty', cnt.ua.arty, cnt.ru.arty)}${row('fpv', cnt.ua.fpv + st.stock.ua.fpv, cnt.ru.fpv + st.stock.ru.fpv)}${row('air', st.stock.ua.air, st.stock.ru.air)}</div></div>
-    <div class="tempo"><span class="lbl">TEMPO</span>${Object.entries(TEMPO).map(([k, t]) => `<button class="tp${(window._tempo || 'r25') === k ? ' on' : ''}" data-tp="${k}"><b>${t.L}</b><span>${t.d}</span></button>`).join('')}</div>
+    <div class="tempo"><span class="lbl">TEMPO</span>${Object.entries(TEMPO).map(([k, t]) => `<button class="tp${(window._tempo || 'balanced') === k ? ' on' : ''}" data-tp="${k}"><b>${t.L}</b><span>${t.d}</span></button>`).join('')}</div>
     <div class="sides">
       <div class="side" data-side="ua"><div class="flag ua"></div><h3>UKRAINE</h3><div class="tags"><span>${ic('fpv')} Drone superiority</span><span>${ic('shield')} Prepared positions</span><span>${ic('ll')} Lend-lease</span></div><p>Hold the line with understrength brigades. Men are scarce; every loss counts.</p><button>COMMAND UKRAINE</button></div>
       <div class="side" data-side="ru"><div class="flag ru"></div><h3>RUSSIA</h3><div class="tags"><span>${ic('inf')} Manpower</span><span>${ic('kab')} KAB glide bombs</span><span>${ic('factory')} Industry</span></div><p>Grind forward with infiltration assaults. More men and steel, less experience.</p><button>COMMAND RUSSIA</button></div>
@@ -92343,8 +92348,8 @@ function loop(now) {
     pr141FlushUI();
     pr169RefreshStats(now);
     pr170Refresh(now);
-    if (!dirtyTerr && PCL && PCX && PCX.booted && PCVW.hl && !PCTM.on && !PCVW.split && pr166RefVisible(PCVW.ver,!!S.sys.fog) && pr166HLHour!==S.t) pcDrawHL();
-    if (dirtyTerr && now - (window._pcd || 0) > 1100) { window._pcd = now; drawTerritory(); if (S.t % 6 === 0) drawVP(); }
+    if (!dirtyTerr && PCL && PCX && PCX.booted && PCVW.hl && !PCTM.on && !PCVW.split && dfCanShow() && pr166HLHour!==S.t) pcDrawHL();
+    if (dirtyTerr && now - (window._pcd || 0) > 1100) { window._pcd = now; drawTerritory(); if (window._dfVPGame!==S || window._dfVPHour!==Math.floor(S.t/6)) {drawVP();window._dfVPGame=S;window._dfVPHour=Math.floor(S.t/6);} }
     if (dirtyPen) drawPen();
     if (m3on) { try { m3Update(); } catch(e) { console.warn('3D update failed',e); close3D(); toast('3D update failed; returned to 2D'); } }
     if ($('#twin').classList.contains('show') && now - (window._tw || 0) > 800) { window._tw = now; renderTacWin(); }
@@ -92398,7 +92403,7 @@ function boot() {
   occ0 = null; selPlan = null; TAC.sol = []; TAC.veh = []; TAC.sel.clear(); for (const k in TAC.byU) delete TAC.byU[k]; visBoot(); histBoot(); droneBoot(); drawTerritory(); drawPen(true); drawVP(); drawForts(); drawMines(); drawRecent(); zcls(); setLevel('brigade'); renderLog(); renderTop(); closeTab();
 }
 function startGame(side) {
-  S = freshState(side); S.ops.tempo = window._tempo || 'r25'; $('#start').classList.remove('show'); $('#prodwin').classList.remove('show'); $('#losswin').classList.remove('show'); boot();
+  S = freshState(side); S.ops.tempo = window._tempo || 'balanced'; $('#start').classList.remove('show'); $('#prodwin').classList.remove('show'); $('#losswin').classList.remove('show'); boot();
   logEv(`Scenario start: front line of ${S.scn ? SCN2[S.scn].hist : SEED.date} (DeepState). You command ${side === 'ua' ? 'Ukraine' : 'Russia'}.`, side, null);
   saveState(); toast('Paused — press SPACE or ▶ to start the clock', 4000);
 }
@@ -92749,7 +92754,7 @@ function opsTabHTML() {
 }
 function bindOpsTab(el) {
   histBind(el); droneBind(el);
-  el.querySelectorAll('[data-tempo]').forEach(b => b.onclick = () => { S.ops.tempo = b.dataset.tempo; logEv(`Tempo set to ${TP().L}`, S.side, null); renderSys(); });
+  el.querySelectorAll('[data-tempo]').forEach(b => b.onclick = () => { if(S.ops.tempo===b.dataset.tempo)return; S.ops.tempo = b.dataset.tempo; dfResetCalibration(); logEv(`Tempo set to ${TP().L}`, S.side, null); renderSys(); });
   el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { selPlan = S.ops.plans.find(p => p.id === +b.dataset.open); if (selPlan) { map.flyTo(selPlan.arrow[0], Math.max(map.getZoom(), 9), { duration: .5 }); renderPlanWin(); renderPlans(); } });
 }
 function townLabel(v) {
@@ -93323,7 +93328,7 @@ function window_(n) {
 function realityVerdict(w) {
   if (w.n < 7) return 'The comparison fills in after a week of play.';
   const per30 = (w.g - w.l) * 30 / w.n, near = REAL_REF.reduce((b, r) => Math.abs(r.n - per30) < Math.abs(b.n - per30) ? r : b);
-  const t = TP().L, hint = per30 > 200 ? 'For the front as it stands now, REALISTIC 2026 is the closer tempo.' : per30 < -150 ? 'Russia is losing ground faster than in any month ISW recorded in 2026.' : 'The pace is in the range ISW has recorded for 2026.';
+  const t = TP().L, hint = per30 > 200 ? 'For the front as it stands now, SIMULATION is the closer tempo.' : per30 < -150 ? 'Russia is losing ground faster than in any month ISW recorded in 2026.' : 'The pace is in the range ISW has recorded for 2026.';
   return `At ${t}, your war runs at ${km1(per30)} km² a month for Russia — closest to ${near.L} (${km1(near.n)}). ${hint}`;
 }
 const LBL = { ru: ['ru', 'Russian initiative'], ua: ['ua', 'Ukrainian initiative'], eq: ['', 'contested'], quiet: ['', 'quiet'] };
@@ -98153,6 +98158,13 @@ const PC_TEMPO = {
 let OWNP = null, PIX = null, PCX = null, pcInHour = false, pcCapSet = null, PCSET = null;
 const pcSideO = s => s === 'ua' ? O_UA : O_RU, pcOS = o => o === O_UA ? 'ua' : o === O_RU ? 'ru' : null, pcEn = o => o === O_UA ? O_RU : O_UA;
 
+function dfNewIntents(){
+  return {V:new Uint8Array(NC),X:new Int32Array(NC),K:new Uint8Array(NC),S:new Uint8Array(NC),on:new Uint8Array(NC),list:[]};
+}
+function dfRestoreIntents(rows){
+  PIX=dfNewIntents();
+  for(const [c,v,k,s,x] of rows||[]) if(x>=S.t)pcIntent(c,v,k,x-S.t,s);
+}
 /* ── aux state for the running game (rebuilt at boot, saved in S.pcx) ── */
 function pcFreshX() {
   return { booted: false, cal: { ua: 1, ru: 1 }, day: { ru: 0, ua: 0, gr: 0, rl: 0, ul: 0, inru: 0, iu: 0, ig: 0, ax: AXES.map(() => [0, 0]), ev: [] }, log: [], logs: new Map(), acl: new Set(), kz: [], pocket: new Set(),
@@ -98161,7 +98173,7 @@ function pcFreshX() {
 function pcAfterMesh() {        // a mesh was installed (first build, load, or re-mesh)
   const P = PCL;
   if (!OWNP) OWNP = new Uint8Array(NC);
-  if (!PIX) PIX = { V: new Uint8Array(NC), X: new Int32Array(NC), K: new Uint8Array(NC), S: new Uint8Array(NC), on: new Uint8Array(NC), list: [] };
+  if (!PIX) PIX = dfNewIntents();
   if (!P.ED) { P.ED = new Uint8Array(P.EA.length); for (let e = 0; e < P.EA.length; e++) { const a = P.EA[e], b = P.EB[e]; P.ED[e] = Math.max(1, Math.min(255, Math.round(Math.hypot(P.XY[2 * a] - P.XY[2 * b], P.XY[2 * a + 1] - P.XY[2 * b + 1]) * 100))); } }
   for (let k = 0; k < P.n; k++) {          // parcels on the coast or the outer border count only their land side
     if (!P.P0[k]) continue; let out = false, s = 0, c = 0; for (let j = P.NS[k]; j < P.NS[k + 1]; j++) { const e = P.NBE[j], m = pcNb(k, e); if (!P.P0[m]) out = true; else { s += P.ED[e] / 100; c++; } }
@@ -98177,6 +98189,11 @@ function pcAfterMesh() {        // a mesh was installed (first build, load, or r
     if (PCX.raids) for (const r of PCX.raids) r.ks = [...new Set(r.ks.map(mp).filter(m => m >= 0))];
   }
   if (PCX) { PCX.pend = null; PCX.acl = new Set(); PCX.kz = []; PCX.pocket = new Set(); PCX.coarse = 0; PCX.lastMesh = S ? S.t : 0; PCX.logs = pcLogsFromSave(); }
+  if(PCX) for(let k=0;k<P.n;k++){
+    if(P.AC[k]>0 && P.AC[k]<1 && P.P0[k] && P.TG[k] && P.TG[k]!==P.PO[k])PCX.acl.add(k);
+    else {P.AC[k]=0;P.TG[k]=0;}
+  }
+  if(PCX) PCX.recent=null;
   pcDeriveAll(); if (S && PCX && PCX.booted) OWN.set(OWNP);
   if (typeof TAC !== 'undefined' && TAC.pp) TAC.pp.clear();
   if (typeof T5 !== 'undefined' && T5.mis) for (const m of T5.mis) if (m.pk !== undefined && m.p) m.pk = parcelAt(m.p);
@@ -98212,6 +98229,7 @@ function pcDeriveAll() { for (let c = 0; c < NC; c++) OWNP[c] = PCL.CS[c + 1] > 
 function pcFlip(k, to, kind) {
   const P = PCL, from = P.PO[k]; if (!from || from === to) return false;
   P.PO[k] = to; P.LF[k] = from; P.LT[k] = S.t; P.AC[k] = 0; P.TG[k] = 0;
+  PCX.recent?.add(k);
   if (from === O_RU) P.MXR[k] = S.t;
   const me = pcSideO(S.side);
   if (from === me || to === me || !S.sys.fog) { P.KO[k] = to; P.KT[k] = S.t; }
@@ -98240,7 +98258,7 @@ function pcCount(k, from, to) {     // the day's account, km² (Ukraine's own gr
 /* ── intents ── */
 function pcIntent(c, tgt, kind, hrs, side) {
   if (c < 0 || c >= NC || !scenarioCell(c) || PCL.CS[c + 1] === PCL.CS[c]) return; const I = PIX;
-  if (I.X[c] > S.t && I.K[c] > kind && I.V[c] !== tgt) return;     // a stronger push holds the cell
+  if (I.on[c] && I.X[c] >= S.t && I.K[c] > kind) return;     // a stronger push holds the cell
   if (I.V[c] !== tgt || I.K[c] !== kind) I.X[c] = 0;
   I.V[c] = tgt; I.K[c] = kind; I.S[c] = side; I.X[c] = Math.max(I.X[c], S.t + hrs);
   if (!I.on[c]) { I.on[c] = 1; I.list.push(c); }
@@ -98265,18 +98283,20 @@ function pcIntent(c, tgt, kind, hrs, side) {
   if (!PCL || !PCX || !PCX.booted) return;          // the ground is still being cut: the clock waits
   pcInHour = true; pcCapSet = new Set(); PCX.nflip = 0;
   try { h0.apply(this, arguments); } finally { pcInHour = false; }
-  try { pcHour(); } catch (e) { console.error('parcel hour', e); }
+  try { pcHour(); } catch (e) { paused=true; throw e; }
 }; }
 function pcHour() {
   const P = PCL, t = S.t, hr = t % 24;
   // 1. what the old systems wrote into the grid this hour becomes intents
-  for (let c = 0; c < NC; c++) {
+  if(S.scn)scenarioCell(0);
+  const cells=S.scn ? SCNX.cells : null, count=cells?cells.length:NC;
+  for (let idx=0;idx<count;idx++) { const c=cells?cells[idx]:idx;
     const o = OWN[c], p = OWNP[c]; if (o === p || o < 1 || o > 3 || pcCapSet.has(c)) continue;
     if (o === O_GRAY) pcIntent(c, O_GRAY, PK.HOLD, 3, p === O_UA ? O_RU : O_UA);
     else pcIntent(c, o, PK.HOLD, 3, o);
   }
   // 2. infiltration groups gray the ground they sit in (it counts as gray zone)
-  for (let c = 0; c < NC; c++) { const v = PEN[c]; if (v < 35) continue; const a = PSD[c], d = pcOS(pcEn(a)); if (a !== O_UA && a !== O_RU) continue; if (OWNP[c] === a || (DEN[d] && DEN[d][c] > 4)) continue; pcIntent(c, O_GRAY, PK.INFIL, 2, a); }   // infiltrators work near the front only
+  for (let idx=0;idx<count;idx++) { const c=cells?cells[idx]:idx; const v = PEN[c]; if (v < 35) continue; const a = PSD[c], d = pcOS(pcEn(a)); if (a !== O_UA && a !== O_RU) continue; if (OWNP[c] === a || (DEN[d] && DEN[d][c] > 4)) continue; pcIntent(c, O_GRAY, PK.INFIL, 2, a); }   // infiltrators work near the front only
   // 3. every 6 hours: supply links, pockets, the kill zone, what your side can see
   if (hr % 6 === 1) pcConnect(); if (hr === 4) pcKillZone();
   if (hr % 3 === 0) pcObserve();
@@ -98326,7 +98346,8 @@ function pcNeed(k, next, kind, s, src) {
   if (s === O_UA && (t & 64)) h *= 1.5;                         // inside Russia
   if (s === O_UA && (t & 256) && !gray) h *= 1.8;               // the border strip under Russian fire
   const cal = PCX.cal[pcOS(s)] || 1;
-  h /= Math.max(.3, cal);
+  // The campaign clock and the control meter are independent.
+  h /= Math.max(.3,cal) * TP().control;
   return h * (.7 + .6 * pcHash(k, (S.t / 24) | 0, 5));
 }
 function pcEdge(a, b) { const P = PCL; for (let j = P.NS[a]; j < P.NS[a + 1]; j++) { const e = P.NBE[j]; if (pcNb(a, e) === b) return e; } return -1; }
@@ -98386,8 +98407,8 @@ function pcProgress() {
     if (P.AC[k] >= 1) flips.push(k, O_GRAY, PK.POCKET); else PCX.acl.add(k);
   }
   // pressure that stopped fades
-  for (const k of PCX.acl) { if (done.has(k)) continue; P.AC[k] *= .85; if (P.AC[k] < .02) { P.AC[k] = 0; P.TG[k] = 0; PCX.acl.delete(k); } }
-  for (let i = 0; i < flips.length; i += 3) { const k = flips[i]; if (P.PO[k] === flips[i + 1]) continue; pcFlip(k, flips[i + 1], flips[i + 2]); PCX.acl.delete(k); }
+  for (const k of PCX.acl) { if (done.has(k)) continue; P.AC[k] *= 2 ** (-1/24); if (P.AC[k] < .001) { P.AC[k] = 0; P.TG[k] = 0; PCX.acl.delete(k); } }
+  for (let i = 0; i < flips.length; i += 3) { const k = flips[i]; if (P.PO[k] === flips[i + 1]) continue; if(!pcFlip(k, flips[i + 1], flips[i + 2])) { P.AC[k]=0; P.TG[k]=0; } PCX.acl.delete(k); }
   pcWater(flips);
 }
 function pcWater(flips) {          // rivers follow both banks: a water parcel with one owner on every bank takes it
@@ -98694,7 +98715,7 @@ function pcSync() {
   if (!PCL || !OWNP || pcInHour || pcView || PCTM.on) return;
   const P = PCL; let any = false;
   for (let c = 0; c < NC; c++) {
-    const o = OWN[c]; if (!scenarioCell(c)) { OWN[c]=OWNP[c]; continue; } if (o === OWNP[c] || o < 1 || o > 3) continue; any = true;
+    const o = OWN[c]; if (o===OWNP[c]) continue; if (!scenarioCell(c)) { OWN[c]=OWNP[c]; continue; } if (o === OWNP[c] || o < 1 || o > 3) continue; any = true;
     for (let j = P.CS[c]; j < P.CS[c + 1]; j++) { const k = P.CL[j]; if (P.PO[k] === o || !P.P0[k]) continue; if (S && PCX && PCX.booted) pcFlip(k, o, PK.EDIT); else { P.PO[k] = o; pcFrontier(k); } }
     PCX && PCX.dirtyC.add(c);
   }
@@ -98735,6 +98756,7 @@ function pcSummary(L_, day) {      // DeepState-style lines: where the map chang
   return out;
 }
 function pcGovernor() {            // pace: the last 30 days against the real monthly figures for this time of year
+  if(!dfCalibrated() || S.pcx.calOff){dfResetCalibration();return;}
   const D = S.pcx.days.slice(-30); if (D.length < 7 || S.pcx.calOff) return;
   const tp = PC_TEMPO[S.ops && S.ops.tempo === 'r25' ? 'r25' : 'r26'], m = gameDate().getUTCMonth(), f = D.length / 30;
   for (const s of ['ru', 'ua']) {
@@ -98793,6 +98815,12 @@ function pcSave() {
   const diff = A => { const g = { 1: [], 2: [], 3: [] }; for (let k = 0; k < P.n; k++) if (A[k] && A[k] !== P.PO[k]) g[A[k]].push(k); const o = {}; for (const v of [1, 2, 3]) if (g[v].length) o[v] = pcEnc(pcFillSet(g[v], true)); return o; };
   X.hq = diff(P.KO); X.pub = diff(P.PUB); X.cal = PCX.cal;
   X.pendingState = pr168Capture(P);
+  X.intents=PIX.list.filter(c=>PIX.X[c]>=S.t).map(c=>[c,PIX.V[c],PIX.K[c],PIX.S[c],PIX.X[c]]);
+  X.today=[];
+  for(let i=0;i<PCX.log.length;i+=5){
+    const k=PCX.log[i];
+    X.today.push([P.XY[2*k],P.XY[2*k+1],...PCX.log.slice(i+1,i+5)]);
+  }
   // day logs (the last 60 days) as polygons per change class
   X.lg = X.lg || {}; const keep = new Set();
   for (const [d, L_] of PCX.logs) {
@@ -98847,6 +98875,7 @@ function pcFirst() {               // the page asks for territory before any gam
   if (S.wiaq && S.wiaq.length > 200) { const m = new Map(); for (const w of S.wiaq) { const k = Math.floor(w.t / 24) + w.s; const q = m.get(k); if (q) q.n += w.n; else m.set(k, { t: Math.floor(w.t / 24) * 24, s: w.s, n: w.n }); } S.wiaq = [...m.values()]; }
   if (!S.pcx || S.pcx.v !== 2) S.pcx = { v: 2, days: [], br: {}, cal: { ua: 1, ru: 1 }, tw: {} };
   PCX.cal = Object.assign({ ua: 1, ru: 1 }, S.pcx.cal || {});
+  if(!dfCalibrated() || S.pcx.calOff) dfResetCalibration();
   const go = () => {
     if (S.pcx.cur) {
       if (typeof toast === 'function') toast('Cutting the ground into 100 m parcels around your saved front…', 4000);
@@ -98877,6 +98906,17 @@ function pcResetStart() {          // the start mesh reused for another new game
 }
 function pcBooted() {
   PCX.booted = true; PCL.used = true; pcDeriveAll(); OWN.set(OWNP); computeFields(); supplyUpdate(); droneField(); townTick(true);
+  dfRestoreIntents(S.pcx.intents);
+  if(S.pcx.today?.length && !PCX.log.length){
+    const P=PCL;
+    for(const [x,y,from,to,t,kind] of S.pcx.today){
+      const k=pcAt(x,y);
+      if(k<0 || !P.P0[k] || (S.scn&&!SCNX.inA?.[k]))continue;
+      PCX.log.push(k,from,to,t,kind);pcCount(k,from,to);
+      if(P.LT[k]<=t){P.LT[k]=t;P.LF[k]=from;}
+    }
+    PCX.recent=null;
+  }
   PCX.kz0 = {}; for (const s of ['ua', 'ru']) { const A = new Float32Array(NC); for (let c = 0; c < NC; c++) if (INTD[s][c]) A[c] = pcKZw(s, c); PCX.kz0[s] = A; }
   pcConnect(); pcKillZone(); pcObserve(); dirtyTerr = true; drawTerritory(); drawVP && drawVP();
   setTimeout(pcDemLoad, 4000);
@@ -99236,9 +99276,16 @@ function pcReadableColourHoles(src) {
   return out;
 }
 /* v1.6.6: display detail and read-only territory accounting. */
-function pr166Detailed(z){return z>=12;}
+function pr166Detailed(z){return z>=10;}
 function pr166ClockSwitch(previous,tactical){return (previous==='strategic'&&tactical)||(previous==='tactical'&&!tactical);}
 function pr166RefVisible(ver,fog){return ver==='ref'||(ver==='hq'&&!fog);}
+function dfWindow(){return [24,168,720].includes(PCVW.hours)?PCVW.hours:168;}
+function dfCanShow(){return PCVW.ver==='hq'||PCVW.ver==='ref';}
+function dfKnown(P,k){
+  if(PCVW.ver==='ref'||!S.sys.fog)return true;
+  const me=pcSideO(S.side);
+  return P.KO[k]===P.PO[k] && (P.PO[k]===me||P.LF[k]===me);
+}
 function pr166Recent(P,k,t,limit=168){const age=t-P.LT[k],o=P.PO[k],from=P.LF[k];return Number.isFinite(age)&&age>=0&&age<limit&&from>=1&&from<=3&&o>=1&&o<=3&&from!==o?age:null;}
 function pr166Audit(P,raw,view,inside,t,showRecent){
   const r={areas:[0,0,0,0],recent:[0,0,0,0],changed:0,windows:[{n:0,km:0},{n:0,km:0},{n:0,km:0}],visualDifference:0,invalid:0,land:0};
@@ -99254,12 +99301,16 @@ function pr166Audit(P,raw,view,inside,t,showRecent){
 const pcReadableCache = new Map();
 function pcReadableCached(slot,C) {
   if(!PCL||!PCVW.rfront||pr166Detailed(map.getZoom())){pcReadableCache.delete(slot);return C;}
-  const prev=pcReadableCache.get(slot), key=JSON.stringify([(S&&S.scn)||'',PCVW.scheme,typeof OSL==='undefined'||OSL.lib]);
+  const prev=pcReadableCache.get(slot), key=JSON.stringify([(S&&S.scn)||'',PCVW.scheme,PCVW.ver,!!S?.sys?.fog,!!PCVW.split,!!PCTM.on,typeof OSL==='undefined'||OSL.lib]);
   if(prev&&prev.mesh===PCL&&prev.version===PCV&&prev.key===key&&prev.input.length===C.length){
     let same=true;for(let i=0;i<C.length;i++)if(prev.input[i]!==C[i]){same=false;break;}
     if(same)return prev.output;
   }
-  const output=pcReadableView(C);pcReadableCache.set(slot,{mesh:PCL,version:PCV,key,input:C,output});return output;
+  const output=pcReadableView(C);
+  if((slot==='A'||slot==='audit')&&!PCVW.split&&!PCTM.on&&dfCanShow()&&PCX?.booted){
+    for(let k=0;k<C.length;k++)if(C[k]!==output[k]&&PCL.LF[k]&&dfKnown(PCL,k))output[k]=C[k];
+  }
+  pcReadableCache.set(slot,{mesh:PCL,version:PCV,key,input:C,output});return output;
 }
 function pcReadableView(C) {
   const P = PCL; if (!P || !PCVW.rfront) return C;
@@ -99352,18 +99403,23 @@ let pr166DetailState=null, pr166HLHour=null, pr166HLCache=null;
 map.on('zoomend',()=>{const d=pr166Detailed(map.getZoom());if(d!==pr166DetailState){pr166DetailState=d;if(PCL&&S){dirtyTerr=true;if(PCTM.on)pcTMDraw();}}});
 /* ── changes glow for 24 hours, then fade out over the week ── */
 function pcDrawHL() {
-  if (!PCVW.hl || !PCX || !PCX.booted || PCTM.on || PCVW.split || !pr166RefVisible(PCVW.ver,!!S.sys.fog)) { pcHide(pcCvH); return; }
+  if (!PCVW.hl || !PCX || !PCX.booted || PCTM.on || PCVW.split || !dfCanShow()) { pcHide(pcCvH); return; }
   const P = PCL, t = S.t, ver = PCVW.ver, groups = new Map(), n = P.n; pr166HLHour=t;
-  for (let k = 0; k < n; k++) {
-    const a = pr166Recent(P,k,t); if (a === null || !P.P0[k] || (P.TY[k] & 4) || (S.scn && (!SCNX.inA || !SCNX.inA[k]))) continue;
-    const o = P.PO[k]; if (ver === 'hq' && S.sys.fog && P.KO[k] !== o) continue; if (ver === 'pub' && P.PUB[k] !== o) continue; if (ver === 'mod' && o !== O_RU) continue;
-    if (o !== O_RU && o !== O_UA) continue; // Gray changes still count in the area report.
-    const dir = o === O_RU ? 0 : 1, bin = a < 24 ? 0 : a < 72 ? 1 : a < 120 ? 2 : 3, key = dir * 4 + bin;
+  if(!PCX.recent){
+    PCX.recent=new Set();
+    for(let k=0;k<n;k++)if(pr166Recent(P,k,t,720)!==null)PCX.recent.add(k);
+  }
+  for(const k of PCX.recent){
+    if(t-P.LT[k]>=720){PCX.recent.delete(k);continue;}
+    const a = pr166Recent(P,k,t,dfWindow()); if (a === null || !P.P0[k] || (P.TY[k] & 4) || (S.scn && (!SCNX.inA || !SCNX.inA[k]))) continue;
+    if(!dfKnown(P,k))continue; const o = P.PO[k]; if (ver === 'hq' && S.sys.fog && P.KO[k] !== o) continue; if (ver === 'pub' && P.PUB[k] !== o) continue; if (ver === 'mod' && o !== O_RU) continue;
+    if(o!==O_RU && o!==O_UA && o!==O_GRAY) continue;
+    const dir = o===O_GRAY ? 2 : o === O_RU ? 0 : 1, bin = a < 24 ? 0 : a < 72 ? 1 : a < 120 ? 2 : 3, key = dir * 4 + bin;
     let L_ = groups.get(key); if (!L_) groups.set(key, L_ = []); L_.push(k);
   }
   const keys=[...groups.keys()].sort((a,b)=>(b&3)-(a&3)||a-b), prev=pr166HLCache;
   if(prev&&prev.mesh===P&&prev.game===S&&keys.length===prev.keys.length&&keys.every((key,i)=>key===prev.keys[i]&&groups.get(key).length===prev.groups.get(key).length&&groups.get(key).every((v,j)=>v===prev.groups.get(key)[j]))){if(prev.items.length)pcShow(pcCvH,prev.items);else pcHide(pcCvH);return;}
-  const col = ['#ff5a36', '#3aa0ff'], op = [.62, .4, .24, .11], items = [];
+  const col = ['#ff5a36', '#3aa0ff','#acb2b5'], op = [.68, .49, .36, .25], items = [];
   for (const key of keys) {
     const dir = key >> 2, bin = key & 3; items.push({ fill: 1, col: col[dir], a: op[bin], rings: pcFillSet(groups.get(key), 'ids'), stroke: bin === 0 ? col[dir] : null, sa: .95, sw: 1.4 });
   }
@@ -99698,6 +99754,18 @@ function pcStatsHTML() {
   const blocked=pr169StatsBlocked();
   if(blocked)return h+`<p class="dim" role="status">${blocked}</p>`;
   if (PCST.tab === 'chg') {
+    if(dfCanShow()){
+      h+=`<div class="pcsel"><b>MAP CHANGES</b> · ${S.sys.fog&&PCVW.ver==='hq'?'Your confirmed changes':'Last change per parcel'}<div class="seg sm">${[[0,'Off'],[24,'24 h'],[168,'7 days'],[720,'30 days']].map(([v,l])=>`<button data-df="${v}" class="${(PCVW.hl?dfWindow():0)===v?'on':''}">${l}</button>`).join('')}</div></div>`;
+      if(pr166RefVisible(PCVW.ver,!!S.sys.fog)){
+        let total=0,w=0,area=0;
+        for(const k of PCX.acl){
+          if(!PCL.P0[k] || (PCL.TY[k]&4) || (S.scn&&!SCNX.inA[k]) || !(PCL.AC[k]>0))continue;
+          const a=PCL.AR[k];area+=a;w+=a*PCL.AC[k];total++;
+        }
+        const pct=area?Math.min(99,Math.floor(100*w/area)):0;
+        h+=`<div class="pcsel"><b>CONTROL IN PROGRESS · ${pct}%</b><div class="dfbar"><i style="width:${pct}%"></i></div>${total} parcels · ${area.toFixed(2)} km² pending · area-weighted progress to next change</div>`;
+      }
+    }
     const L_ = pcPeriods(PCST.per), i = PCST.sel >= 0 && PCST.sel < L_.length ? PCST.sel : L_.length - 1, o = L_[i];
     const tot = L_.reduce((a, q) => [a[0] + q.ru, a[1] + q.ua, a[2] + q.gr, a[3] + q.inru], [0, 0, 0, 0]);
     h += `<div class="seg sm"><button data-p="d" class="${PCST.per === 'd' ? 'on' : ''}">Day</button><button data-p="w" class="${PCST.per === 'w' ? 'on' : ''}">Week</button><button data-p="m" class="${PCST.per === 'm' ? 'on' : ''}">Month</button></div>
@@ -99723,9 +99791,12 @@ function pcStatsHTML() {
     h += D.map(r => `<div class="pcu"><div class="hd"><b>${pcTMLabel(r.d)}</b><span class="ru">Russia +${r.ru.toFixed(2)}</span><span class="ua">Ukraine +${r.ua.toFixed(2)}</span><span class="dim">gray +${r.gr.toFixed(2)} km²</span></div>${(r.sum || []).slice(0, 8).map((s, i) => `<div class="ln ${s.dir}" data-la="${s.p[0]}" data-lo="${s.p[1]}">${s.L}</div>`).join('') || '<div class="ln dim">No changes on the map.</div>'}</div>`).join('') || '<div class="dim">The first summary comes at midnight.</div>';
   } else {
     const tp = PC_TEMPO[S.ops && S.ops.tempo === 'r25' ? 'r25' : 'r26'], M_ = pcPeriods('m');
-    h += `<p class="dim">The pace of every parcel change is nudged so that the last 30 days follow real monthly figures for this time of year (${tp.L}). Factor now: Russia ×${PCX.cal.ru.toFixed(2)}, Ukraine ×${PCX.cal.ua.toFixed(2)}.</p>
+    h += `<div class="pcsel"><b>${TP().L} · ${TP().control}× CONTROL</b><br>Rate per game hour before terrain and other modifiers. Clock speed is independent. Interrupted progress halves every 24 game hours.</div>`;
+    if(dfCalibrated()) h += `<p class="dim">${S.pcx.calOff?'Calibration off':'Monthly calibration · '+tp.L} · Russia ×${PCX.cal.ru.toFixed(2)}, Ukraine ×${PCX.cal.ua.toFixed(2)}.</p>
       <table class="pct"><tr><th>Month</th><th class="n">Russia game</th><th class="n">real</th><th class="n">Ukraine game</th><th class="n">real</th></tr>${M_.map(o => { const m = new Date(PC_D0 + o.d0 * 864e5).getUTCMonth(), sc = o.now ? (o.d1 - o.d0 + 1) / 30 : 1; return `<tr><td>${o.L}${o.now ? ' *' : ''}</td><td class="n ru">${o.ru.toFixed(1)}</td><td class="n dim">${(tp.ru[m] * sc).toFixed(0)}</td><td class="n ua">${o.ua.toFixed(1)}</td><td class="n dim">${(tp.ua[m] * sc).toFixed(0)}</td></tr>`; }).join('')}</table>
-      <label class="lrow"><input type="checkbox" id="pcCalT"${S.pcx.calOff ? '' : ' checked'}> Calibrate the pace to real monthly figures</label><label class="lrow"><input type="checkbox" id="pcAwT"${S.pcx.autoW === false ? '' : ' checked'}> Your units also withdraw on their own from closing pockets</label>
+      <label class="lrow"><input type="checkbox" id="pcCalT"${S.pcx.calOff ? '' : ' checked'}> Calibrate the pace to real monthly figures</label>`;
+    else h += '<p class="dim">Monthly calibration is disabled for this mode.</p>';
+    h += `<label class="lrow"><input type="checkbox" id="pcAwT"${S.pcx.autoW === false ? '' : ' checked'}> Your units also withdraw on their own from closing pockets</label>
       <p class="dim">${PCX.mesh ? `Last re-cut of the ground: ${PCX.mesh.why}, ${fmt(PCX.mesh.n)} parcels, ${PCX.mesh.ms} ms. ` : ''}${fmt(PCL.n)} parcels · relief: ${PC_DEM.has ? 'real DEM' : 'generated'} · OSM tiles read: ${PC_OSM.tiles.size}</p>`;
   }
   return h;
@@ -99740,7 +99811,7 @@ function pr169StatsBlocked(){
 function pr169StatsKey(){
   const blocked=pr169StatsBlocked();
   if(blocked)return blocked;
-  return JSON.stringify([S.t,PCV,PCVW.ver,PCVW.scheme,PCVW.rfront,PCVW.prog,!!S.sys.fog,pr166Detailed(map.getZoom()),PCST.tab,PCST.per,PCST.tw,PCST.sel]);
+  return JSON.stringify([S.t,PCV,PCVW.hl,dfWindow(),S.ops?.tempo,PCVW.ver,PCVW.scheme,PCVW.rfront,PCVW.prog,!!S.sys.fog,pr166Detailed(map.getZoom()),PCST.tab,PCST.per,PCST.tw,PCST.sel]);
 }
 function pr169RenderStats(el){
   const top=el.scrollTop,active=document.activeElement,oldChart=el.querySelector?.('.pr210chart'),chartLeft=oldChart?.scrollLeft,chartIndex=active?.closest?.('.pcch .bar')?.dataset?.i;
@@ -99774,13 +99845,17 @@ function pcStatsOpen(tab, town) {
 function pcStatsBind(el) {
   el.querySelector('#pcStX').onclick = () => el.classList.remove('show');
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { PCST.tab = b.dataset.t; pcStatsOpen(); });
+  el.querySelectorAll('[data-df]').forEach(b=>b.onclick=()=>{
+    const hours=Number(b.dataset.df);PCVW.hl=hours>0;if(hours)PCVW.hours=hours;
+    pcvSave();pcDrawHL();pcStatsOpen();
+  });
   el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { PCST.per = b.dataset.p; PCST.sel = -1; pcStatsOpen(); });
   el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { PCST.tw = b.dataset.w; pcStatsOpen(); });
   el.querySelectorAll('.pcch .bar').forEach(b => {b.onclick=()=>{PCST.sel=+b.dataset.i;pcStatsOpen();};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.onclick();}};});
   el.querySelectorAll('.pctr').forEach(r => r.onclick = () => { const T_ = PCSET.find(t => t.n === r.dataset.n); if (T_) map.flyTo(T_.p, Math.max(map.getZoom(), 12), { duration: .8 }); });
   el.querySelectorAll('.ln[data-la]').forEach(r => r.onclick = () => map.flyTo([+r.dataset.la, +r.dataset.lo], Math.max(map.getZoom(), 12), { duration: .8 }));
   const p = el.querySelector('#pcProgT'); if (p) p.onchange = () => { PCVW.prog = p.checked; pcvSave(); pcProgSync(); };
-  const c = el.querySelector('#pcCalT'); if (c) c.onchange = () => { S.pcx.calOff = !c.checked; if (S.pcx.calOff) PCX.cal = { ua: 1, ru: 1 }; };
+  const c = el.querySelector('#pcCalT'); if (c) c.onchange = () => { S.pcx.calOff = !c.checked; if (S.pcx.calOff) dfResetCalibration(); pcStatsOpen(); };
   const a = el.querySelector('#pcAwT'); if (a) a.onchange = () => { S.pcx.autoW = a.checked; };
 }
 
@@ -99824,7 +99899,7 @@ function pcVerMark() { document.querySelectorAll('#oVer [data-v]').forEach(b => 
   l0.apply(this, arguments);
   const el = $('#oLay'), row = (k, l, on) => `<label class="lrow"><input type="checkbox" data-pc="${k}"${on ? ' checked' : ''}><span>${l}</span></label>`;
   el.querySelectorAll('input[data-l="rec"]').forEach(i => i.closest('.lrow').remove());
-  el.insertAdjacentHTML('beforeend', `<div class="ph">Map changes</div>${row('hl', 'Red and blue gains glow for 24 h and fade over 7 days', PCVW.hl)}${row('anim', 'Red and blue transitions (parcel colours)', PCVW.anim)}${row('conf', 'Confidence shading for red areas (HQ)', PCVW.conf)}${row('axes', 'Axis names', PCVW.axes)}${row('twn', 'Town control by block (%)', PCVW.twn)}${row('brg', 'Bridges and fords', PCVW.brg)}${row('prog', 'Advance-speed heat map', PCVW.prog)}${row('rfront', 'Readable front filter (coherent contours; hides raw parcel flashes)', PCVW.rfront !== false)}
+  el.insertAdjacentHTML('beforeend', `<div class="ph">Map changes</div>${row('hl', 'Highlight recent changes · select period in Stats', PCVW.hl)}${row('anim', 'Red and blue transitions (parcel colours)', PCVW.anim)}${row('conf', 'Confidence shading for red areas (HQ)', PCVW.conf)}${row('axes', 'Axis names', PCVW.axes)}${row('twn', 'Town control by block (%)', PCVW.twn)}${row('brg', 'Bridges and fords', PCVW.brg)}${row('prog', 'Advance-speed heat map', PCVW.prog)}${row('rfront', 'Readable front filter (coherent contours; hides raw parcel flashes)', PCVW.rfront !== false)}
     <div class="ph">Terrain lines</div><div class="seg sm" id="pcLn">${[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button data-ln="${k}" class="${PCVW.lines === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="ph">Colours</div><div class="seg sm" id="pcSch">${Object.entries(PC_SCH).map(([k, s]) => `<button data-sc="${k}" class="${PCVW.scheme === k ? 'on' : ''}">${s.L}</button>`).join('')}</div>${(PC_SCH[PCVW.scheme] || {}).soft ? row('near', 'Lighten red and blue at close range', PCVW.near !== false) : ''}
     <div class="pcleg"><span><i style="background:${PC_SCH[PCVW.scheme].f[2][0]}"></i>occupied</span>${PCVW.scheme === 'ds' || (PC_SCH[PCVW.scheme] || {}).soft ? `<span><i style="background:${PC_SCH[PCVW.scheme].f[5][0]}"></i>before 2022</span>` : ''}<span><i style="background:${PC_SCH[PCVW.scheme].f[3][0]}"></i>gray zone · solid</span><span><i style="background:${PC_SCH[PCVW.scheme].f[4][0]}"></i>retaken${typeof scnD === 'function' && scnD() && scnD().ruFront ? ' / held in Russia' : ''}</span><span><i style="background:${PC_SCH[PCVW.scheme].f[2][0]};opacity:.45"></i>older reports</span></div>`);
@@ -100110,7 +100185,7 @@ function pvTopSync() {
 /* ── settings of this look (once): no change glow, no confidence fade, the PRAVDA colours ── */
 let PVL = { kz: true, blend: true }; try { Object.assign(PVL, JSON.parse(localStorage.getItem('flwg.pvl') || '{}')); } catch (e) {}
 const pvSave = () => { try { localStorage.setItem('flwg.pvl', JSON.stringify(PVL)); } catch (e) {} };
-try { if (!localStorage.getItem(PV.k)) { localStorage.setItem(PV.k, '1'); PCVW.scheme = 'dsm'; PCVW.hl = false; PCVW.conf = false; PCVW.anim = true; pcvSave(); } } catch (e) {}
+try { if (!localStorage.getItem(PV.k)) { localStorage.setItem(PV.k, '1'); PCVW.scheme = 'dsm'; PCVW.hl = true; PCVW.conf = false; PCVW.anim = true; pcvSave(); } } catch (e) {}
 // Dec 2026: the ground is drawn as whole areas, DeepState colours, close-up lines on (the parcel-by-parcel look stays in the menu)
 try { if (!localStorage.getItem('flwg.soft1')) { localStorage.setItem('flwg.soft1', '1'); PCVW.scheme = 'dsm'; PCVW.near = true; pcvSave(); } } catch (e) {}
 
@@ -100392,7 +100467,7 @@ function pv2WatchBtn() {
 { const h1 = hourTick; hourTick = function () { h1.apply(this, arguments); if (S.watch && S.t % 6 === 0) aiThink(S.side); }; }
 
 /* ── defaults from the survey: the 2026 pace (O2), the order arrows on (G16) ── */
-if (!window._tempo) window._tempo = 'r26';
+if (!window._tempo) window._tempo = 'balanced';
 OSL.arw = true;
 { const st = document.createElement('style'); st.textContent = `
 #pvCf{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:3000;width:min(420px,92vw);background:#0f0f11;color:#efe6d2;border:1px solid rgba(255,159,28,.55);padding:14px 16px;font:14px/1.45 'Roboto Condensed',sans-serif}
@@ -100577,7 +100652,7 @@ function scenarioGridArea(net=false) {
   scnNames(D); const add = (D.extra || []).filter(x => !SEED.units.includes(x)); SEED.units.push(...add);
   try { S = freshState(side); } finally { for (const x of add) SEED.units.splice(SEED.units.indexOf(x), 1); }
   S.scn = k; S.t0 = Date.parse(D.date + 'T00:00:00Z') - 2 * 3600e3; S.settled = true;
-  S.ops.tempo = window._tempo || D.tempo; if (D.aiAggr) S.aiAggr = { ...D.aiAggr };
+  S.ops.tempo = window._tempo || 'balanced'; if (D.aiAggr) S.aiAggr = { ...D.aiAggr };
   if ((D.extra || []).some(x => x.kpa)) { S.kpL = { kia: 0, wia: 0, pow: 0 }; S.kpE = {}; }      // North Korea's losses, kept apart (they stay inside Russia's too)
   const cur = D.geo ? { occ: pcEnc(scnGeoKm(D.geo.ruHeld)), gray: pcEnc(scnGeoKm(D.geo.gray)) } : { occ: pcEnc(scnOcc(D)), gray: '' };
   S.pcx = { v: 2, days: [], br: {}, cal: { ua: 1, ru: 1 }, tw: {}, cur };
@@ -100640,6 +100715,7 @@ function pcPocketKeep(k) { return !scnD() || !SCNX.inA || !!SCNX.inA[k]; }
 { const f0 = pcFlip; pcFlip = function (k, to, kind) { if (scnD() && (!PCL || k<0 || k>=PCL.n || (SCNX.inA ? !SCNX.inA[k] : !scenarioContains(pcLat(PCL.XY[2*k],PCL.XY[2*k+1]))))) return false; return f0.apply(this, arguments); }; }
 /* the pace: DeepState's 2025 gains, Donbas' share of them */
 { const g0 = pcGovernor; pcGovernor = function () {
+  if(!dfCalibrated()){dfResetCalibration();return;}
   const D = scnD(); if (!D) return g0.apply(this, arguments); if (D.gov === 0) return;      // Kursk: the units alone set the pace
   const T_ = PC_TEMPO[S.ops && S.ops.tempo === 'r25' ? 'r25' : 'r26'], ru = T_.ru, ua = T_.ua; T_.ru = ru.map(v => v * D.share); T_.ua = ua.map(v => v * D.uaShare);
   try { return g0.apply(this, arguments); } finally { T_.ru = ru; T_.ua = ua; }
@@ -100901,7 +100977,7 @@ function pr1103SaveContextHTML(meta,scenarios,seed,defaultEpoch){
     const c = sc.querySelector('.cmp'); if (c) c.style.display = 'none';
   }
   pr1100Decorate(sc,k,SCN2,SEED);
-  sc.querySelectorAll('[data-scn]').forEach(b => b.onclick = () => { window._scn = b.dataset.scn; window._tempo = b.dataset.scn ? (((SCN2[b.dataset.scn] || {}).tempo) || 'r25') : 'r26'; renderStart(); $('#start').classList.add('show'); });
+  sc.querySelectorAll('[data-scn]').forEach(b => b.onclick = () => { window._scn = b.dataset.scn; window._tempo ||= 'balanced'; renderStart(); $('#start').classList.add('show'); });
 }; }
 { const st = document.createElement('style'); st.textContent = `
 #start .scnpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 12px}
@@ -101085,6 +101161,25 @@ function pr164ValidateSave(d) {
   const ring = v => { if (typeof v !== 'string') throw new Error('Invalid polygon field'); pcDec(v,true); };
   const x=d.pcx;
   if (x && x.v===2) {
+    if(x.today!=null){
+      if(!Array.isArray(x.today)||x.today.length>1000000)throw Error('Invalid daily log');
+      for(const row of x.today){
+        if(!Array.isArray(row)||row.length!==6)throw Error('Invalid daily entry');
+        const [a,b,f,g,t,k]=row;
+        if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>2000||Math.abs(b)>2000||
+           ![1,2,3].includes(f)||![1,2,3].includes(g)||f===g||!Number.isSafeInteger(t)||t>d.t||t<Math.max(0,d.t-24)||!Number.isInteger(k)||k<0||k>9)throw Error('Invalid daily change');
+      }
+    }
+    if(x.intents!=null){
+      if(!Array.isArray(x.intents)||x.intents.length>NC)throw Error('Invalid pending changes');
+      const cells=new Set();
+      for(const r of x.intents){
+        if(!Array.isArray(r)||r.length!==5||!r.every(Number.isSafeInteger))throw Error('Invalid pending change');
+        const [c,v,k,s,t]=r;
+        if(c<0||c>=NC||cells.has(c)||v<1||v>3||k<1||k>8||s<1||s>2||t<d.t||t>d.t+168)throw Error('Invalid change range');
+        cells.add(c);
+      }
+    }
     if (x.pendingState != null) {
       if (!Array.isArray(x.pendingState) || x.pendingState.length>1000000) throw new Error('Invalid pending parcel state');
       const seen=new Set();
@@ -103269,7 +103364,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 
 /* PRAVDA v1.1.0 — command workspace and retrospective game-only activity ledger. */
-const PR_BUILD='2.1.1';
+const PR_BUILD='2.2.0';
 const PR_ACTIVITY_KEYS=['aiCycles','fpvChecks','autoArt','manualFire','evacAuto','evacManual','evacDone','middleAuto','middleManual','middleHit','deepAuto','deepManual','deepHit'];
 function pr110Ledger(){
   if(!S)return null;
@@ -103762,7 +103857,7 @@ function pr190Coverage(game,formations,period='all'){
   const current=pr193Window(game,formations,period),p=current.period;
   const cmp={status:'unavailable',reason:null,current:null,previous:null,difference:null,scope:'Currently active friendly formations; retained checkpoints, not activity. Current game day may be incomplete.'};
   current.comparison=cmp;
-  current.reportMeta={build:'2.1.1',side:['ua','ru'].includes(game?.side)?game.side:null,scopeAvailable:current.campaignMinute!==null&&['ua','ru'].includes(game?.side)&&Array.isArray(formations),retentionLimit:PR181_LIMIT,dayBasis:'zero-based campaign days',currentDayPartial:true};
+  current.reportMeta={build:'2.2.0',side:['ua','ru'].includes(game?.side)?game.side:null,scopeAvailable:current.campaignMinute!==null&&['ua','ru'].includes(game?.side)&&Array.isArray(formations),retentionLimit:PR181_LIMIT,dayBasis:'zero-based campaign days',currentDayPartial:true};
   if(p==='all'){cmp.reason='all-retained';return current;}
   if(current.windowEndDay===null||!['ua','ru'].includes(game?.side)||!Array.isArray(formations)){cmp.reason='unavailable-time-or-scope';return current;}
   cmp.current=pr193Summary(current);
@@ -103812,7 +103907,7 @@ function pr190ReportHTML(report){
   const f=n=>n.toLocaleString('en-US'),date=n=>n===null?'—':pr180Duration(n);
   const rows=[['Report generated at (game time)',date(report.campaignMinute)],['Tracked / active formations (current)',f(report.tracked)+' / '+f(report.active)],['Formations with history in period',f(report.withHistory)],['Retained checkpoints in period',f(report.checkpoints)],['Checkpoints with unknown fields',f(report.incomplete)],['Earliest retained checkpoint in period',date(report.first)],['Latest retained checkpoint in period',date(report.last)]];
   const recent=report.days.slice(-7).reverse();
-  return `<div data-pr190-coverage><div class="pr110head"><b>RECORD COVERAGE / WAR ANALYTICS</b><small>v2.1.1</small><select aria-label="Record coverage period" data-pr191-period>${[['1','Current game day'],['7','Last 7 game days'],['30','Last 30 game days'],['all','All retained records']].map(([v,l])=>`<option value="${v}" ${v===report.period?'selected':''}>${l}</option>`).join('')}</select></div><div class="pr110rows">${rows.map(([k,v])=>`<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${pr191Chart(report)}${pr192QualityHTML(report)}${pr193ComparisonHTML(report)}<div style="overflow-x:auto"><table class="pr171table" data-pr190-daily><caption>Latest 7 recorded days in selected period</caption><thead><tr><th>Campaign day (0-based)</th><th>Checkpoints</th><th>Formations</th><th>Incomplete</th></tr></thead><tbody>${recent.map(r=>`<tr><td>${f(r.day)}</td><td>${f(r.checkpoints)}</td><td>${f(r.formations)}</td><td>${f(r.incomplete)}</td></tr>`).join('')||'<tr><td colspan="4">No retained records</td></tr>'}</tbody></table></div><button type="button" data-pr194-refresh>REFRESH COVERAGE</button><div class="hq-modes hq-two"><button type="button" data-pr190-export="csv" ${report.days.length?'':'disabled'}>EXPORT CSV</button><button type="button" data-pr190-export="json">EXPORT JSON</button></div><p class="meta" data-pr190-status aria-live="polite"></p><p class="meta">Read-only game data. Active friendly formations inside the scenario; up to 16 retained checkpoints each. Missing days are omitted from table and exports, not zero. Counts measure recorded observations, not personnel strength, casualties or events. Refresh or export updates the open coverage reports from one snapshot. Exports contain the selected period at download time. Current day included; day zero is campaign start. Coverage preference lasts for this loaded campaign session and is independent of activity period selection.</p></div>`;
+  return `<div data-pr190-coverage><div class="pr110head"><b>RECORD COVERAGE / WAR ANALYTICS</b><small>v2.2.0</small><select aria-label="Record coverage period" data-pr191-period>${[['1','Current game day'],['7','Last 7 game days'],['30','Last 30 game days'],['all','All retained records']].map(([v,l])=>`<option value="${v}" ${v===report.period?'selected':''}>${l}</option>`).join('')}</select></div><div class="pr110rows">${rows.map(([k,v])=>`<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${pr191Chart(report)}${pr192QualityHTML(report)}${pr193ComparisonHTML(report)}<div style="overflow-x:auto"><table class="pr171table" data-pr190-daily><caption>Latest 7 recorded days in selected period</caption><thead><tr><th>Campaign day (0-based)</th><th>Checkpoints</th><th>Formations</th><th>Incomplete</th></tr></thead><tbody>${recent.map(r=>`<tr><td>${f(r.day)}</td><td>${f(r.checkpoints)}</td><td>${f(r.formations)}</td><td>${f(r.incomplete)}</td></tr>`).join('')||'<tr><td colspan="4">No retained records</td></tr>'}</tbody></table></div><button type="button" data-pr194-refresh>REFRESH COVERAGE</button><div class="hq-modes hq-two"><button type="button" data-pr190-export="csv" ${report.days.length?'':'disabled'}>EXPORT CSV</button><button type="button" data-pr190-export="json">EXPORT JSON</button></div><p class="meta" data-pr190-status aria-live="polite"></p><p class="meta">Read-only game data. Active friendly formations inside the scenario; up to 16 retained checkpoints each. Missing days are omitted from table and exports, not zero. Counts measure recorded observations, not personnel strength, casualties or events. Refresh or export updates the open coverage reports from one snapshot. Exports contain the selected period at download time. Current day included; day zero is campaign start. Coverage preference lasts for this loaded campaign session and is independent of activity period selection.</p></div>`;
 }
 function pr190Download(report,format){
   if(!['csv','json'].includes(format)||(format==='csv'&&!report.days.length))return false;
@@ -103879,7 +103974,7 @@ document.addEventListener('change',ev=>{
 /* PRAVDA II v2.0.0 — launch and save interface only. */
 function pr200StartLayout(root){
  const hero=root?.querySelector('.hero'),brand=hero?.querySelector('.brand2'),foot=hero?.querySelector('.foot');if(!hero||!brand||!foot)return;
- let nav=hero.querySelector('[data-pr200-launch]');if(!nav){nav=document.createElement('section');nav.className='pr200-launch';nav.dataset.pr200Launch='';nav.setAttribute('aria-label','Campaign launch');nav.innerHTML='<div class="pr200-kicker">PRAVDA II <span>v2.1.1</span></div><h2>Campaign launch</h2><p>Resume a campaign or choose a scenario below. Saves belong to this browser and address.</p><div class="pr200-actions"></div>';brand.after(nav);}
+ let nav=hero.querySelector('[data-pr200-launch]');if(!nav){nav=document.createElement('section');nav.className='pr200-launch';nav.dataset.pr200Launch='';nav.setAttribute('aria-label','Campaign launch');nav.innerHTML='<div class="pr200-kicker">PRAVDA II <span>v2.2.0</span></div><h2>Campaign launch</h2><p>Resume a campaign or choose a scenario below. Saves belong to this browser and address.</p><div class="pr200-actions"></div>';brand.after(nav);}
  const actions=nav.querySelector('.pr200-actions');for(const id of ['sCont','p1LoadB','sHelp']){const b=hero.querySelector('#'+id);if(b&&b.parentElement!==actions)actions.appendChild(b);}
  const grid=hero.querySelector('.scnpick');if(grid){grid.setAttribute('role','group');grid.setAttribute('aria-label','Choose campaign scenario');}pr200Selection(root,'[data-scn]','scn');
 }

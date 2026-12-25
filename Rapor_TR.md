@@ -1,21 +1,33 @@
-# PRAVDA II v2.1.1 • Bakım raporu
+# PRAVDA II v2.2.0 • Dynamic Front
 
 25 Aralık 2026
 
-## Açılış ve harita
+## Nasıl oynanır?
 
-GitHub Pages ana sayfası oyunu doğrudan sunar. Eski bağlantı yeni girişe gider. Web sürümünde model ve dokular ayrı dosyalardan yüklenir. Bu paketteki index.html ise model ve dokuları içinde taşır. ZIP’i çıkarıp index.html dosyasını tarayıcıda açın. Uydu görüntüleri ve çevrimiçi harita servisleri internet gerektirir.
+Yeni oyunlarda Balanced seçili gelir. Oyun içindeki Operations menüsünden tempoyu değiştirebilirsin. Saat düğmeleri oyun zamanını, tempo seçenekleri arazi kontrolünün ne kadar çabuk değiştiğini belirler. Eski kayıtlar v5 biçiminde kalır. Eski Realistic 2026 seçimi Simulation, Realistic 2025 ise Realistic olarak görünür.
 
-WebGL başlatılamazsa harita uydu veya standart 2D katmana döner. Kaldırılan katmanın gecikmiş yakınlaştırma işlemleri atlanır. Harita betiği 12 saniye içinde gelmezse bekleme sonlanır. Kayıtlı harita seçimi, stiller tanımlandıktan sonra uygulanır.
+| Mod | Parsel ilerleme katsayısı | Aylık otomatik ayar |
+| --- | ---: | --- |
+| Simulation | 1× | Senaryo destekliyorsa isteğe bağlı |
+| Realistic | 2× | Senaryo destekliyorsa isteğe bağlı |
+| Balanced | 4× | Kapalı |
+| Dynamic | 8× | Kapalı |
+| Arcade | 15× | Kapalı |
 
-## Kayıtlar
+Katsayılar saatlik kontrol birikimine uygulanır. Arazi, mevcut durum ve saatlik hesaplama aralığı gerçekleşen sonucu değiştirir. Bir parsel önce griye, sonra yeni sahibine geçebilir. Her aşama en az bir oyun saati alır. Sabit bir alan kazanımı vaat edilmez.
 
-Kayıt biçimi v5 olarak kaldı. İçe aktarmada tarih ve harita verilerinin uzunluğu denetlenir. Kayıt penceresi yeniden açıldığında silme onayı sıfırlanır. Tarayıcı kayıt veritabanını kapatırsa sonraki işlem bağlantıyı yeniden açabilir. Kayıtlar tarayıcıya bağlıdır. Web sitesinden yerel dosyaya geçerken kayıtları dışa ve içe aktarın.
+## Harita ve kayıtlar
 
-## Denetim
+Stats → Changes bölümünde 24 saat, 7 gün veya 30 gün seç. Kırmızı ve mavi alanlar el değiştiren toprakları, gri renk ihtilaflı alanları gösterir. Tarih ve karşılaştırma ekranlarında canlı katman kapanır. Savaş sisi açıkken HQ yalnızca kendi tarafının doğrulanmış değişimlerini vurgular. Tüm verilerin görüldüğü canlı görünümde kontrol çubuğu, bekleyen parsellerin bir sonraki aşamaya ne kadar yaklaştığını alan ağırlıklı olarak gösterir. Günlük brüt kazanımlar aynı arazinin tekrar el değiştirmesini içerebilir.
 
-Canlı v2.1.0 sürümünde Chasiv Yar seçildiğinde jumpTo hatası tekrarlandı. Node.js ile iki dağıtımın betikleri derlendi. node audit.cjs komutu kayıt doğrulamasını, eşzamanlı işlem kilidini ve harita katmanı hatalarını benzetimle sınar. Fiziksel telefon, donanım hızlandırmalı FPV ve uzun kampanya performansı bu testin kapsamı dışında. Oynanış dengesi değiştirilmedi.
+Yakınlaştırma düzeyi 10 itibarıyla parseller doğrudan çizilir. Uzak görünümde son değişimi bilinen parseller sadeleştirmeden korunur. Harita işaretlerinin güncellenmesi artık tam altı saatlik sınıra denk gelen bir kare gerektirmez.
 
-## Canlı denetimde bulunan kayıt engeli
+Kesintiye uğrayan ilerlemenin yarı ömrü 24 oyun saatidir. Çok küçük kalıntılar temizlenir. Hedef değiştiğinde birikim yeni hedefe aktarılmaz. Yeni kayıtlar bekleyen değişimlerin süresini ve gün içi değişim geçmişini de taşır. Önceki sürümün kaydetmediği bilgiler geriye dönük üretilemez.
 
-Chasiv Yar’da boş yuvaya kayıt sırasında oyun “Invalid control grid” hatası verdi. Harita 4 kodunu kullanıyor, eski denetim yalnızca 0–3 aralığını kabul ediyordu. Denetim 0–4 olarak düzeltildi. Gerçek başlangıç haritasındaki 336.885 hücre ve geçersiz 5 kodu regresyon testine eklendi.
+## Test kapsamı
+
+node audit.cjs ve node dynamic-front.cjs komutlarını index.html ile aynı klasörde çalıştır. ZIP sürümünde model ve dokular gömülüdür. Çevrimiçi haritalar internet gerektirir.
+
+Kontrollü test, üç senaryonun sınırlarını ve gerçek ilerleme fonksiyonunu kullanır. Aynı iki parseli, sabit çevreyi ve tekrarlanan yapay girdiyi beş modda 2.160 saat çalıştırır. 7, 30 ve 90. günlerde denetim yapar. Değişimin ilk tamamlandığı saatler sırasıyla 47, 24, 12, 7 ve 4 oldu. Bu testin amacı modların sıralamasını ve tutarlılığını kontrol etmektir. Tam kampanyadaki yapay zekâ, uzun süreli performans ve fiziksel Android cihazlar bu testin dışındadır.
+
+Saatte bir çalışan iki tarama artık yalnızca senaryo hücrelerini dolaşıyor. Chasiv Yar 196, Pokrovsk 1.472, Vostok 2.368 hücre kullanıyor. Tüm harita 336.885 hücre. Son değişim katmanı da ilk taramadan sonra yakın zamanda değişen parselleri izliyor. FPS kazanımı ölçülmedi.

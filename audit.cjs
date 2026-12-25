@@ -35,3 +35,6 @@ const grid=JSON.parse(html.split('const SEED = ')[1].split('\n')[0].replace(/;\s
 NC=grid.nx*grid.ny;
 validate({...d,owner:grid.owner});
 console.log('PASS real bundled owner grid',NC);
+const saved={...d,owner:grid.owner,pcx:{v:2,today:[[1,1,1,3,0,7]],intents:[[1,2,7,2,12]]}};
+validate(saved);
+for(const bad of [{today:[[1,1,1,3,66,7]]},{intents:[[1,2,7,2,999]]},{intents:[[1,2,7,2,12],[1,3,7,2,14]]}])assert.throws(()=>validate({...saved,pcx:{...saved.pcx,...bad}}));
