@@ -50,3 +50,25 @@ function run(){
  console.log('PASS decay, restore, visibility, windows');
 }
 vm.runInNewContext(engine+'\n'+run.toString().slice(15,-1), {G,SCN2,assert,console},{timeout:15000});
+// A continuing order must renew the timer even when the coarse grid stays gray.
+const captureCode=between('// capture():','/* ── the hour');
+const dailyCode=between('function pcCount(k','function pcIntent(c')+between('function pcMidnight()', 'function pcSummary(')+between('function dfGrayReport','function pcPeriods(');
+const mocks=`
+const S={t:10,units:[{st:'active'}],pcx:{days:[]}},PCX={booted:true,day:{ru:0,ua:0,gr:0,grayNet:0,rl:0,ul:0,ig:0,iu:0,inru:0,ax:[],ev:[]},logs:new Map(),log:[]};
+const NX=1,NY=1,O_UA=1,O_RU=2,O_GRAY=3,AXES=[],PCSET=[],PIX={},PCL={AR:[.5],TY:[0],PC:[0]};
+const OWN=[3],OWNP=[3],FLAGS=[0],F_RU=2,pcCapSet=new Set(),PK={ASSAULT:7},T=[{w:1}],INFO=[{s:'ru',t:0}];
+let renewed=0;
+const cellX=()=>0,cellY=()=>0,pcSideO=()=>1,near=(p,r,cb)=>cb(0),pcIntent=(c,v,k,h,s)=>{renewed=S.t+h},axisCell=()=>-1,pcGovernor=()=>{},pcSummary=()=>[];
+let capture=()=>{};
+`;
+vm.runInNewContext(mocks+captureCode+dailyCode+`
+capture([0,0],1,'ua');assert.equal(renewed,22);S.t=17;capture([0,0],1,'ua');assert.equal(renewed,29);
+assert.equal(OWN[0],3);
+pcCount(0,2,3);pcCount(0,1,3);pcCount(0,3,2);
+assert.equal(PCX.day.grayNet,.5);
+S.t=24;pcMidnight();assert.equal(S.pcx.days[0].grayNet,.5);assert.equal(PCX.day.grayNet,0);assert.equal(renewed,29);
+pcCount(0,3,1);assert.equal(PCX.day.grayNet,-.5);
+PCL.TY[0]=64;pcCount(0,2,3);assert.equal(PCX.day.inru,0);pcCount(0,3,1);assert.equal(PCX.day.inru,.5);pcCount(0,1,3);assert.equal(PCX.day.inru,0);
+assert.match(dfGrayReport({gr:1}),/unavailable/);
+console.log('PASS gray renewal, midnight rollover, net change, old reports');
+`,{assert,console});

@@ -4,7 +4,7 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>PRAVDA II v2.2.0 · Operational Wargame</title>
+<title>PRAVDA II v2.2.1 · Operational Wargame</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>/* required styles */
@@ -98167,7 +98167,7 @@ function dfRestoreIntents(rows){
 }
 /* ── aux state for the running game (rebuilt at boot, saved in S.pcx) ── */
 function pcFreshX() {
-  return { booted: false, cal: { ua: 1, ru: 1 }, day: { ru: 0, ua: 0, gr: 0, rl: 0, ul: 0, inru: 0, iu: 0, ig: 0, ax: AXES.map(() => [0, 0]), ev: [] }, log: [], logs: new Map(), acl: new Set(), kz: [], pocket: new Set(),
+  return { booted: false, cal: { ua: 1, ru: 1 }, day: { ru: 0, ua: 0, gr: 0, grayNet: 0, rl: 0, ul: 0, inru: 0, iu: 0, ig: 0, ax: AXES.map(() => [0, 0]), ev: [] }, log: [], logs: new Map(), acl: new Set(), kz: [], pocket: new Set(),
     coarse: 0, raids: [], br: {}, pend: null, osmNew: 0, lastMesh: 0, wd: [], anim: [], dirtyT: new Set(), dirtyC: new Set(), feed: [] };
 }
 function pcAfterMesh() {        // a mesh was installed (first build, load, or re-mesh)
@@ -98247,12 +98247,13 @@ function pcFlip(k, to, kind) {
 function pcCount(k, from, to) {     // the day's account, km² (Ukraine's own ground; Russia proper counted apart)
   const P = PCL, a = P.AR[k], d = PCX.day, t = P.TY[k];
   if (t & 4) return;
-  if (t & 64) { if (to === O_UA || to === O_GRAY) d.inru += a; else if (from === O_UA || from === O_GRAY) d.inru -= a; d.iu = (d.iu || 0) + (to === O_UA ? a : from === O_UA ? -a : 0); d.ig = (d.ig || 0) + (to === O_GRAY ? a : from === O_GRAY ? -a : 0); return; }
+  if (t & 64) { d.inru += a * (Number(to === O_UA) - Number(from === O_UA)); d.iu = (d.iu || 0) + (to === O_UA ? a : from === O_UA ? -a : 0); d.ig = (d.ig || 0) + (to === O_GRAY ? a : from === O_GRAY ? -a : 0); return; }
   const ax = P.PC[k] >= 0 ? axisCell(P.PC[k]) : -1;
   if (to === O_RU) { d.ru += a; if (from === O_UA) d.ul += a; if (ax >= 0) d.ax[ax][0] += a; }
   if (from === O_RU) { d.rl += a; if (to === O_UA) { d.ua += a; if (ax >= 0) d.ax[ax][1] += a; } }
   if (to === O_UA && from === O_GRAY) { d.ua += a; if (ax >= 0) d.ax[ax][1] += a; }
   if (to === O_GRAY && from === O_UA) d.gr += a;
+  d.grayNet += a * (Number(to === O_GRAY) - Number(from === O_GRAY));
 }
 
 /* ── intents ── */
@@ -98273,7 +98274,9 @@ function pcIntent(c, tgt, kind, hrs, side) {
   for (const [c, o] of before) {
     const x = c % NX, y = c / NX | 0; if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
     const inRU = s === 'ua' && (FLAGS[c] & F_RU) && OWNP[c] !== O_UA;      // Kursk-style: Ukrainian assaults may cross into Russia
-    if (OWN[c] !== o || inRU) { pcIntent(c, me, PK.ASSAULT, enNear ? 12 : 18, me); if (pcCapSet) pcCapSet.add(c); }
+    // A continuing order on a contested cell can leave the coarse grid unchanged.
+    // Keep its timer alive. Parcel adjacency and connectivity still decide control.
+    if (OWN[c] !== o || inRU || (o === O_GRAY && enNear)) { pcIntent(c, me, PK.ASSAULT, enNear ? 12 : 18, me); if (pcCapSet) pcCapSet.add(c); }
   }
 }; }
 
@@ -98731,9 +98734,9 @@ function pcMidnight() {
   // the day's changes, kept parcel by parcel for the time machine
   const L_ = PCX.log; PCX.logs.set(d, Int32Array.from(L_)); PCX.log = [];
   const r2 = v => Math.round(v * 100) / 100;
-  const rec = { d, ru: r2(day.ru), ua: r2(day.ua), gr: r2(day.gr), rl: r2(day.rl), ul: r2(day.ul), inru: r2(day.inru), iu: r2(day.iu || 0), ig: r2(day.ig || 0), ax: day.ax.map(a => [r2(a[0]), r2(a[1])]), ev: day.ev.slice(0, 40), sum: pcSummary(L_, day) };
+  const rec = { d, ru: r2(day.ru), ua: r2(day.ua), gr: r2(day.gr), grayNet:r2(day.grayNet), rl: r2(day.rl), ul: r2(day.ul), inru: r2(day.inru), iu: r2(day.iu || 0), ig: r2(day.ig || 0), ax: day.ax.map(a => [r2(a[0]), r2(a[1])]), ev: day.ev.slice(0, 40), sum: pcSummary(L_, day) };
   S.pcx.days.push(rec); if (S.pcx.days.length > 800) S.pcx.days.shift();
-  PCX.day = { ru: 0, ua: 0, gr: 0, rl: 0, ul: 0, inru: 0, iu: 0, ig: 0, ax: AXES.map(() => [0, 0]), ev: [] };
+  PCX.day = { ru: 0, ua: 0, gr: 0, grayNet: 0, rl: 0, ul: 0, inru: 0, iu: 0, ig: 0, ax: AXES.map(() => [0, 0]), ev: [] };
   if (PCX.logs.size > 120) { const old = [...PCX.logs.keys()].sort((a, b) => a - b).slice(0, PCX.logs.size - 120); for (const k of old) PCX.logs.delete(k); }
   pcGovernor();
   if (typeof pcDailyCard === 'function') pcDailyCard(rec);
@@ -99706,13 +99709,16 @@ drawCompare = () => {};
 
 /* ════════ stats: km² by day / week / month and axis, towns, daily updates, pace ════════ */
 const PCST = { tab: 'chg', per: 'd', sel: -1, tw: 'front' };
+function dfGrayReport(v){
+  return Number.isFinite(v.grayNet) ? 'Gray net '+(v.grayNet>0?'+':'')+v.grayNet.toFixed(2)+' km²' : 'Gray net unavailable for older records';
+}
 function pcPeriods(per) {          // [{L, ru, ua, gr, inru, ax}]
   const days = (S.pcx.days || []).slice(), cur = PCX && PCX.day ? Object.assign({ d: Math.floor(S.t / 24), now: true }, PCX.day) : null; if (cur) days.push(cur);
   const out = new Map();
   for (const r of days) {
     const key = per === 'd' ? r.d : per === 'w' ? Math.floor(r.d / 7) : monthKey(r.d * 24 + 12);
-    let o = out.get(key); if (!o) out.set(key, o = { key, ru: 0, ua: 0, gr: 0, inru: 0, ax: AXES.map(() => [0, 0]), d0: r.d, d1: r.d, now: false });
-    o.ru += r.ru; o.ua += r.ua; o.gr += r.gr; o.inru += r.inru || 0; o.d1 = r.d; if (r.now) o.now = true; r.ax.forEach((a, i) => { o.ax[i][0] += a[0]; o.ax[i][1] += a[1]; });
+    let o = out.get(key); if (!o) out.set(key, o = { key, ru: 0, ua: 0, gr: 0, grayNet:0, inru: 0, ax: AXES.map(() => [0, 0]), d0: r.d, d1: r.d, now: false });
+    o.ru += r.ru; o.ua += r.ua; o.gr += r.gr; o.grayNet = Number.isFinite(o.grayNet)&&Number.isFinite(r.grayNet) ? o.grayNet+r.grayNet : null; o.inru += r.inru || 0; o.d1 = r.d; if (r.now) o.now = true; r.ax.forEach((a, i) => { o.ax[i][0] += a[0]; o.ax[i][1] += a[1]; });
   }
   const L_ = [...out.values()]; for (const o of L_) o.L = per === 'd' ? pcTMLabel(o.d0).replace(/ \d{4}$/, '') : per === 'w' ? `Week ${o.key + 1} (${pcTMLabel(o.d0).replace(/ \d{4}$/, '')})` : monthName(o.d0 * 24 + 12);
   return L_;
@@ -99769,8 +99775,8 @@ function pcStatsHTML() {
     const L_ = pcPeriods(PCST.per), i = PCST.sel >= 0 && PCST.sel < L_.length ? PCST.sel : L_.length - 1, o = L_[i];
     const tot = L_.reduce((a, q) => [a[0] + q.ru, a[1] + q.ua, a[2] + q.gr, a[3] + q.inru], [0, 0, 0, 0]);
     h += `<div class="seg sm"><button data-p="d" class="${PCST.per === 'd' ? 'on' : ''}">Day</button><button data-p="w" class="${PCST.per === 'w' ? 'on' : ''}">Week</button><button data-p="m" class="${PCST.per === 'm' ? 'on' : ''}">Month</button></div>
-      <div class="pclg"><span><i style="background:#e5553f"></i>Russia gained</span><span><i style="background:#4a8fe8"></i>Ukraine gained</span><span class="dim">km² · recorded gross gains (retakes may repeat): Russia +${tot[0].toFixed(1)}, Ukraine +${tot[1].toFixed(1)}, gray zone +${tot[2].toFixed(1)}</span></div>${pcChart(L_)}`;
-    if (o) h += `<div class="pcsel"><b>${o.L}${o.now ? ' (so far)' : ''}</b> Russia +${o.ru.toFixed(2)} · Ukraine +${o.ua.toFixed(2)} · gross gain difference ${km1(o.ru - o.ua)} km² (Russia minus Ukraine) · Ukraine → gray ${o.gr.toFixed(2)} km²${Math.abs(o.inru) > .01 ? ` · inside Russia ${km1(o.inru)} for Ukraine` : ''}</div>
+      <div class="pclg"><span><i style="background:#e5553f"></i>Russia gained</span><span><i style="background:#4a8fe8"></i>Ukraine gained</span><span class="dim">km² · recorded gross gains (retakes may repeat): Russia +${tot[0].toFixed(1)}, Ukraine +${tot[1].toFixed(1)}, Ukraine → gray +${tot[2].toFixed(1)}</span></div>${pcChart(L_)}`;
+    if (o) h += `<div class="pcsel"><b>${o.L}${o.now ? ' (so far)' : ''}</b> Russia +${o.ru.toFixed(2)} · Ukraine +${o.ua.toFixed(2)} · gross gain difference ${km1(o.ru - o.ua)} km² (Russia minus Ukraine) · Ukraine → gray ${o.gr.toFixed(2)} km² · ${dfGrayReport(o)}${Math.abs(o.inru) > .01 ? ` · inside Russia ${km1(o.inru)} for Ukraine` : ''}</div>
       <table class="pct"><tr><th>Axis</th><th class="n">Russia</th><th class="n">Ukraine</th><th class="n">Gross difference</th></tr>${AXES.map(([n], k) => { const a = o.ax[k]; return a[0] + a[1] < .005 ? '' : `<tr><td>${n}</td><td class="n ru">+${a[0].toFixed(2)}</td><td class="n ua">+${a[1].toFixed(2)}</td><td class="n">${km1(a[0] - a[1])}</td></tr>`; }).join('') || '<tr><td colspan="4" class="dim">No ground changed hands.</td></tr>'}</table>`;
     h += pr166StatsHTML();
     h += `<label class="lrow"><input type="checkbox" id="pcProgT"${PCVW.prog ? ' checked' : ''}> Advance-speed heat map on the map (last 7 days)</label>`;
@@ -99788,7 +99794,7 @@ function pcStatsHTML() {
     }
   } else if (PCST.tab === 'upd') {
     const D = (S.pcx.days || []).slice(-40).reverse();
-    h += D.map(r => `<div class="pcu"><div class="hd"><b>${pcTMLabel(r.d)}</b><span class="ru">Russia +${r.ru.toFixed(2)}</span><span class="ua">Ukraine +${r.ua.toFixed(2)}</span><span class="dim">gray +${r.gr.toFixed(2)} km²</span></div>${(r.sum || []).slice(0, 8).map((s, i) => `<div class="ln ${s.dir}" data-la="${s.p[0]}" data-lo="${s.p[1]}">${s.L}</div>`).join('') || '<div class="ln dim">No changes on the map.</div>'}</div>`).join('') || '<div class="dim">The first summary comes at midnight.</div>';
+    h += D.map(r => `<div class="pcu"><div class="hd"><b>${pcTMLabel(r.d)}</b><span class="ru">Russia +${r.ru.toFixed(2)}</span><span class="ua">Ukraine +${r.ua.toFixed(2)}</span><span class="dim">${dfGrayReport(r)} km²</span></div>${(r.sum || []).slice(0, 8).map((s, i) => `<div class="ln ${s.dir}" data-la="${s.p[0]}" data-lo="${s.p[1]}">${s.L}</div>`).join('') || '<div class="ln dim">No changes on the map.</div>'}</div>`).join('') || '<div class="dim">The first summary comes at midnight.</div>';
   } else {
     const tp = PC_TEMPO[S.ops && S.ops.tempo === 'r25' ? 'r25' : 'r26'], M_ = pcPeriods('m');
     h += `<div class="pcsel"><b>${TP().L} · ${TP().control}× CONTROL</b><br>Rate per game hour before terrain and other modifiers. Clock speed is independent. Interrupted progress halves every 24 game hours.</div>`;
@@ -99862,7 +99868,7 @@ function pcStatsBind(el) {
 /* ── the daily card: what changed on the map yesterday ── */
 function pcDailyCard(rec) {
   if (!PCVW.card) return; let el = $('#pcCard'); if (!el) { document.body.insertAdjacentHTML('beforeend', '<div id="pcCard"></div>'); el = $('#pcCard'); }
-  el.innerHTML = `<div class="mh"><b>ПРАВДА</b><span>${pcTMLabel(rec.d)}</span></div><div class="hd"><b>MAP UPDATED</b><span>${pcTMLabel(rec.d)}</span></div><div class="tt">${typeof scnD === 'function' && scnD() && scnD().ruFront ? `<span class="ua">Ukraine in Kursk ${(rec.iu || 0) >= 0 ? '+' : '−'}${Math.abs(rec.iu || 0).toFixed(2)} km²</span><span class="dim">gray ${(rec.ig || 0) >= 0 ? '+' : '−'}${Math.abs(rec.ig || 0).toFixed(2)}</span>${rec.ru + rec.gr + rec.ua > .005 ? `<span class="dim">Sumy: Russia +${rec.ru.toFixed(2)}, Ukraine +${rec.ua.toFixed(2)}, gray +${rec.gr.toFixed(2)}</span>` : ''}` : `<span class="ru">Russia +${rec.ru.toFixed(2)} km²</span><span class="ua">Ukraine +${rec.ua.toFixed(2)} km²</span><span class="dim">gray +${rec.gr.toFixed(2)}</span>`}</div>${(rec.sum || []).slice(0, 4).map(s => `<div class="ln ${s.dir}">${s.L}</div>`).join('') || '<div class="ln dim">No changes on the map.</div>'}`;
+  el.innerHTML = `<div class="mh"><b>ПРАВДА</b><span>${pcTMLabel(rec.d)}</span></div><div class="hd"><b>MAP UPDATED</b><span>${pcTMLabel(rec.d)}</span></div><div class="tt">${typeof scnD === 'function' && scnD() && scnD().ruFront ? `<span class="ua">Ukraine in Kursk ${(rec.iu || 0) >= 0 ? '+' : '−'}${Math.abs(rec.iu || 0).toFixed(2)} km²</span><span class="dim">gray ${(rec.ig || 0) >= 0 ? '+' : '−'}${Math.abs(rec.ig || 0).toFixed(2)}</span>${rec.ru + rec.gr + rec.ua + Math.abs(rec.grayNet||0) > .005 ? `<span class="dim">Sumy: Russia +${rec.ru.toFixed(2)}, Ukraine +${rec.ua.toFixed(2)}, ${dfGrayReport(rec)}</span>` : ''}` : `<span class="ru">Russia +${rec.ru.toFixed(2)} km²</span><span class="ua">Ukraine +${rec.ua.toFixed(2)} km²</span><span class="dim">${dfGrayReport(rec)}</span>`}</div>${(rec.sum || []).slice(0, 4).map(s => `<div class="ln ${s.dir}">${s.L}</div>`).join('') || '<div class="ln dim">No changes on the map.</div>'}`;
   el.classList.add('show'); el.onclick = () => { el.classList.remove('show'); pcStatsOpen('upd'); };
   clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 9000);
   if (PCST.tab === 'upd' && $('#pcStats') && $('#pcStats').classList.contains('show')) pcStatsOpen();
@@ -103364,7 +103370,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 
 /* PRAVDA v1.1.0 — command workspace and retrospective game-only activity ledger. */
-const PR_BUILD='2.2.0';
+const PR_BUILD='2.2.1';
 const PR_ACTIVITY_KEYS=['aiCycles','fpvChecks','autoArt','manualFire','evacAuto','evacManual','evacDone','middleAuto','middleManual','middleHit','deepAuto','deepManual','deepHit'];
 function pr110Ledger(){
   if(!S)return null;
@@ -103857,7 +103863,7 @@ function pr190Coverage(game,formations,period='all'){
   const current=pr193Window(game,formations,period),p=current.period;
   const cmp={status:'unavailable',reason:null,current:null,previous:null,difference:null,scope:'Currently active friendly formations; retained checkpoints, not activity. Current game day may be incomplete.'};
   current.comparison=cmp;
-  current.reportMeta={build:'2.2.0',side:['ua','ru'].includes(game?.side)?game.side:null,scopeAvailable:current.campaignMinute!==null&&['ua','ru'].includes(game?.side)&&Array.isArray(formations),retentionLimit:PR181_LIMIT,dayBasis:'zero-based campaign days',currentDayPartial:true};
+  current.reportMeta={build:'2.2.1',side:['ua','ru'].includes(game?.side)?game.side:null,scopeAvailable:current.campaignMinute!==null&&['ua','ru'].includes(game?.side)&&Array.isArray(formations),retentionLimit:PR181_LIMIT,dayBasis:'zero-based campaign days',currentDayPartial:true};
   if(p==='all'){cmp.reason='all-retained';return current;}
   if(current.windowEndDay===null||!['ua','ru'].includes(game?.side)||!Array.isArray(formations)){cmp.reason='unavailable-time-or-scope';return current;}
   cmp.current=pr193Summary(current);
@@ -103907,7 +103913,7 @@ function pr190ReportHTML(report){
   const f=n=>n.toLocaleString('en-US'),date=n=>n===null?'—':pr180Duration(n);
   const rows=[['Report generated at (game time)',date(report.campaignMinute)],['Tracked / active formations (current)',f(report.tracked)+' / '+f(report.active)],['Formations with history in period',f(report.withHistory)],['Retained checkpoints in period',f(report.checkpoints)],['Checkpoints with unknown fields',f(report.incomplete)],['Earliest retained checkpoint in period',date(report.first)],['Latest retained checkpoint in period',date(report.last)]];
   const recent=report.days.slice(-7).reverse();
-  return `<div data-pr190-coverage><div class="pr110head"><b>RECORD COVERAGE / WAR ANALYTICS</b><small>v2.2.0</small><select aria-label="Record coverage period" data-pr191-period>${[['1','Current game day'],['7','Last 7 game days'],['30','Last 30 game days'],['all','All retained records']].map(([v,l])=>`<option value="${v}" ${v===report.period?'selected':''}>${l}</option>`).join('')}</select></div><div class="pr110rows">${rows.map(([k,v])=>`<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${pr191Chart(report)}${pr192QualityHTML(report)}${pr193ComparisonHTML(report)}<div style="overflow-x:auto"><table class="pr171table" data-pr190-daily><caption>Latest 7 recorded days in selected period</caption><thead><tr><th>Campaign day (0-based)</th><th>Checkpoints</th><th>Formations</th><th>Incomplete</th></tr></thead><tbody>${recent.map(r=>`<tr><td>${f(r.day)}</td><td>${f(r.checkpoints)}</td><td>${f(r.formations)}</td><td>${f(r.incomplete)}</td></tr>`).join('')||'<tr><td colspan="4">No retained records</td></tr>'}</tbody></table></div><button type="button" data-pr194-refresh>REFRESH COVERAGE</button><div class="hq-modes hq-two"><button type="button" data-pr190-export="csv" ${report.days.length?'':'disabled'}>EXPORT CSV</button><button type="button" data-pr190-export="json">EXPORT JSON</button></div><p class="meta" data-pr190-status aria-live="polite"></p><p class="meta">Read-only game data. Active friendly formations inside the scenario; up to 16 retained checkpoints each. Missing days are omitted from table and exports, not zero. Counts measure recorded observations, not personnel strength, casualties or events. Refresh or export updates the open coverage reports from one snapshot. Exports contain the selected period at download time. Current day included; day zero is campaign start. Coverage preference lasts for this loaded campaign session and is independent of activity period selection.</p></div>`;
+  return `<div data-pr190-coverage><div class="pr110head"><b>RECORD COVERAGE / WAR ANALYTICS</b><small>v2.2.1</small><select aria-label="Record coverage period" data-pr191-period>${[['1','Current game day'],['7','Last 7 game days'],['30','Last 30 game days'],['all','All retained records']].map(([v,l])=>`<option value="${v}" ${v===report.period?'selected':''}>${l}</option>`).join('')}</select></div><div class="pr110rows">${rows.map(([k,v])=>`<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${pr191Chart(report)}${pr192QualityHTML(report)}${pr193ComparisonHTML(report)}<div style="overflow-x:auto"><table class="pr171table" data-pr190-daily><caption>Latest 7 recorded days in selected period</caption><thead><tr><th>Campaign day (0-based)</th><th>Checkpoints</th><th>Formations</th><th>Incomplete</th></tr></thead><tbody>${recent.map(r=>`<tr><td>${f(r.day)}</td><td>${f(r.checkpoints)}</td><td>${f(r.formations)}</td><td>${f(r.incomplete)}</td></tr>`).join('')||'<tr><td colspan="4">No retained records</td></tr>'}</tbody></table></div><button type="button" data-pr194-refresh>REFRESH COVERAGE</button><div class="hq-modes hq-two"><button type="button" data-pr190-export="csv" ${report.days.length?'':'disabled'}>EXPORT CSV</button><button type="button" data-pr190-export="json">EXPORT JSON</button></div><p class="meta" data-pr190-status aria-live="polite"></p><p class="meta">Read-only game data. Active friendly formations inside the scenario; up to 16 retained checkpoints each. Missing days are omitted from table and exports, not zero. Counts measure recorded observations, not personnel strength, casualties or events. Refresh or export updates the open coverage reports from one snapshot. Exports contain the selected period at download time. Current day included; day zero is campaign start. Coverage preference lasts for this loaded campaign session and is independent of activity period selection.</p></div>`;
 }
 function pr190Download(report,format){
   if(!['csv','json'].includes(format)||(format==='csv'&&!report.days.length))return false;
@@ -103974,7 +103980,7 @@ document.addEventListener('change',ev=>{
 /* PRAVDA II v2.0.0 — launch and save interface only. */
 function pr200StartLayout(root){
  const hero=root?.querySelector('.hero'),brand=hero?.querySelector('.brand2'),foot=hero?.querySelector('.foot');if(!hero||!brand||!foot)return;
- let nav=hero.querySelector('[data-pr200-launch]');if(!nav){nav=document.createElement('section');nav.className='pr200-launch';nav.dataset.pr200Launch='';nav.setAttribute('aria-label','Campaign launch');nav.innerHTML='<div class="pr200-kicker">PRAVDA II <span>v2.2.0</span></div><h2>Campaign launch</h2><p>Resume a campaign or choose a scenario below. Saves belong to this browser and address.</p><div class="pr200-actions"></div>';brand.after(nav);}
+ let nav=hero.querySelector('[data-pr200-launch]');if(!nav){nav=document.createElement('section');nav.className='pr200-launch';nav.dataset.pr200Launch='';nav.setAttribute('aria-label','Campaign launch');nav.innerHTML='<div class="pr200-kicker">PRAVDA II <span>v2.2.1</span></div><h2>Campaign launch</h2><p>Resume a campaign or choose a scenario below. Saves belong to this browser and address.</p><div class="pr200-actions"></div>';brand.after(nav);}
  const actions=nav.querySelector('.pr200-actions');for(const id of ['sCont','p1LoadB','sHelp']){const b=hero.querySelector('#'+id);if(b&&b.parentElement!==actions)actions.appendChild(b);}
  const grid=hero.querySelector('.scnpick');if(grid){grid.setAttribute('role','group');grid.setAttribute('aria-label','Choose campaign scenario');}pr200Selection(root,'[data-scn]','scn');
 }
